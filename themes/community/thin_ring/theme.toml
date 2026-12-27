@@ -1,0 +1,22 @@
+# THINRING — the DEFAULT look with a thin gray bezel ring.
+# THINRING —— 细灰色外圈的 DEFAULT 外观。
+
+id   = "thin_ring"
+name = "THINRING"
+
+author      = "willoucom"
+description = "Default black face with a thin gray bezel ring."
+
+[colors]
+bg             = 0x000000
+ring           = 0x808080
+arc_track      = 0x333333
+arc_indicator  = 0xFFFFFF
+text_primary   = 0xFFFFFF
+text_secondary = 0x888888
+needle         = 0xFF1010
+panel          = 0x222222
+
+[bezel]
+style_id = 0
+ring_width = 3
