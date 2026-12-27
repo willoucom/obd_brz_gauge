@@ -81,8 +81,14 @@ panel          = 0x2A1408
 # Only style_id = 0 (plain solid ring) exists today. Reserved for future
 # variants (double ring, tick decoration).
 # 目前只有 style_id = 0（纯色实心圆环）。为将来的变体预留（双圈、刻度装饰）。
+#
+# ring_width (optional, 1-180) sets the drawn ring width in pixels on every
+# page. Without it, each page keeps its own width (8 or 10).
+# ring_width（可选，1~180）统一设置所有页面外圈的像素宽度。
+# 不写则各页面保持自己的宽度（8 或 10）。
 [bezel]
 style_id = 0
+# ring_width = 3
 
 # ---- Artwork / 美术素材 (optional / 可选) ----
 # Uncomment to replace the drawn shapes with your own PNGs. Every key is
