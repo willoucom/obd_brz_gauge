@@ -73,7 +73,7 @@ ASSET_EXTRA_KEYS = {"needle_pivot_x", "needle_pivot_y"}
 
 TOP_KEYS_REQUIRED = {"id", "name"}
 TOP_KEYS_OPTIONAL = {"author", "description"}
-BEZEL_KEYS_OPTIONAL = {"style_id"}
+BEZEL_KEYS_OPTIONAL = {"style_id", "ring_width"}
 
 ID_RE = re.compile(r"^[a-z0-9_-]+$")
 NAME_RE = re.compile(r"^[A-Z0-9]{1,10}$")
@@ -353,6 +353,12 @@ def load_theme(folder, themes_dir):
         style_id, lineno = as_int(bezel_sec, "style_id", path)
         if not 0 <= style_id <= 255:
             fail(path, lineno, f"style_id {style_id} out of range (0-255)")
+    ring_width = None
+    if "ring_width" in bezel_sec:
+        ring_width, lineno = as_int(bezel_sec, "ring_width", path)
+        if not 1 <= ring_width <= SCREEN_W // 2:
+            fail(path, lineno,
+                 f"ring_width {ring_width} out of range (1-{SCREEN_W // 2})")
 
     assets, pivot = load_assets(doc.get("assets", {}), path, folder, theme_id)
 
@@ -368,6 +374,7 @@ def load_theme(folder, themes_dir):
         "description": top.get("description", ("", 0))[0],
         "colors": colors,
         "style_id": style_id,
+        "ring_width": ring_width,
         "assets": assets,
         "pivot": pivot,
         "path": path,
@@ -602,6 +609,8 @@ def render(themes):
         if theme["pivot"]:
             w(f"    .needle_pivot_x = {theme['pivot'][0]},")
             w(f"    .needle_pivot_y = {theme['pivot'][1]},")
+        if theme["ring_width"]:
+            w(f"    .ring_width = {theme['ring_width']},")
         w("};")
         w("")
 

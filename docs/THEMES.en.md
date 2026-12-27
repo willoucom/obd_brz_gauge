@@ -101,6 +101,7 @@ panel          = 0x2A1408
 
 [bezel]
 style_id = 0
+# ring_width = 3         # optional: ring width in pixels (1-180); without it each page keeps its own (8 or 10)
 
 # Optional artwork (declare what you have; anything omitted stays drawn + colored)
 [assets]

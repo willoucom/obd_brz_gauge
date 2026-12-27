@@ -19,7 +19,8 @@ void _ui_screen_change(lv_obj_t ** target, lv_scr_load_anim_t fademode, int spd,
 
 // Outer bezel ring (360x360, centered, static circular border; replaces the
 // rotating spinner to avoid an arc seam gap). Ring COLOR comes from the active
-// UI theme; border_width stays caller-supplied (most pages use 10, a few use 8).
+// UI theme; border_width is caller-supplied (most pages use 10, a few use 8)
+// unless the theme sets its own ring_width.
 // Callers keep their own lv_obj_move_foreground() after this.
 lv_obj_t * ui_helpers_create_ring(lv_obj_t * parent, uint8_t border_width)
 {
@@ -43,7 +44,7 @@ lv_obj_t * ui_helpers_create_ring(lv_obj_t * parent, uint8_t border_width)
     lv_obj_set_style_bg_opa(ring, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(ring, 0, LV_PART_MAIN);
     lv_obj_set_style_border_color(ring, ui_theme_color_lv(UI_COLOR_RING), LV_PART_MAIN);
-    lv_obj_set_style_border_width(ring, border_width, LV_PART_MAIN);
+    lv_obj_set_style_border_width(ring, th->ring_width ? th->ring_width : border_width, LV_PART_MAIN);
     lv_obj_set_style_border_opa(ring, 255, LV_PART_MAIN);
     return ring;
 }

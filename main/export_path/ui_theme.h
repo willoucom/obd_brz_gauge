@@ -64,6 +64,7 @@ typedef struct {
     const lv_img_dsc_t *needle_img;      // needle artwork (NULL = drawn line in UI_COLOR_NEEDLE)
     int16_t needle_pivot_x;              // needle rotation center, px from artwork top-left
     int16_t needle_pivot_y;              // only meaningful when needle_img != NULL
+    uint8_t ring_width;                  // drawn ring width in px (0 = width chosen by each page)
 } ui_theme_t;
 
 // ---- generated theme table ----
