@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 
 #include "bsp_obd_dsp/config_part.h"
+#include "bsp_obd_dsp/obd_trace.h"
 #include "bsp_obd_dsp/sd_card.h"
 #include "app_obd_dsp/first_boot_migration.h"
 #include "app_obd_dsp/inbox_import.h"
@@ -119,6 +120,7 @@ static void service_task(void *arg)
             if (free_b < STACK_WARN) ESP_LOGW(TAG, "stack headroom low: %u bytes", (unsigned)free_b);
             else ESP_LOGD(TAG, "stack headroom %u bytes", (unsigned)free_b);
         }
+        if (mounted && !ota) obd_trace_flush();
         uint32_t wait_ms = sd_card_poll_wait_ms();
         if (mounted && wait_ms > 1000) wait_ms = 1000; /* OTA and CMD13 responsiveness */
         if (jobs && mounted && !ota && now < next_run) {

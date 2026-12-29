@@ -15,6 +15,7 @@
 #include "app_tasks.h"
 #include "bsp_obd_dsp/elm327_ble_client.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
@@ -36,6 +37,7 @@
 #include "bsp_obd_dsp/ble_adv_util.h"
 #include "bsp_obd_dsp/ble_hub.h"
 #include "bsp_obd_dsp/nvs_storage.h"
+#include "bsp_obd_dsp/obd_trace.h"
 #include "vehicle/vp_engine.h"
 #include "vehicle/vp_manager.h"
 
@@ -895,6 +897,7 @@ static bool sink_send(void *ctx, const char *cmd)
      * every request and could never change a valid engine command. */
     size_t n = strnlen(cmd, sizeof(buf) - 1);
     memcpy(buf, cmd, n);
+    obd_trace_put('>', cmd, n);
     buf[n++] = '\r';
     uint16_t att_payload = s_att_mtu > 3 ? (uint16_t)(s_att_mtu - 3) : TX_CHUNK;
     if (att_payload == 0) att_payload = TX_CHUNK;
@@ -954,15 +957,28 @@ static uint32_t sink_now_ms(void *ctx)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
+static void trace_signal(int slot, const char *value)
+{
+    char msg[64];
+    int n = slot < SIG_STD_COUNT
+                ? snprintf(msg, sizeof(msg), "%s=%s", sig_registry[slot].key, value)
+                : snprintf(msg, sizeof(msg), "slot%d=%s", slot, value);
+    obd_trace_put('S', msg, (size_t)n);
+}
+
 static void sink_set_signal(void *ctx, int slot, int32_t internal)
 {
     (void)ctx;
+    char value[12];
+    snprintf(value, sizeof(value), "%" PRId32, internal);
+    trace_signal(slot, value);
     if (!s_quiet) signal_store_set(slot, internal);
 }
 
 static void sink_invalidate(void *ctx, int slot)
 {
     (void)ctx;
+    trace_signal(slot, "--");
     if (!s_quiet) signal_store_invalidate(slot);
 }
 
@@ -1031,6 +1047,7 @@ static void sink_log(void *ctx, const char *msg)
 {
     (void)ctx;
     ESP_LOGI(TAG, "%s", msg);
+    obd_trace_put('I', msg, strlen(msg));
 }
 
 static const vp_engine_sink_t k_sink = {
@@ -1099,12 +1116,32 @@ static void rx_discard(void)
     if (s_rx) xStreamBufferReset(s_rx);
 }
 
+static void trace_link_up(void)
+{
+    char name[32];
+    char msg[128];
+    elm327_ble_copy_connected_name(name, sizeof(name));
+    int n = snprintf(msg, sizeof(msg), "link up: profile %s, adapter %s, mtu %u",
+                     vp_manager_active_id(), name, (unsigned)s_att_mtu);
+    obd_trace_put('I', msg, n < (int)sizeof(msg) ? (size_t)n : sizeof(msg) - 1);
+}
+
 static void rx_drain(void)
 {
+    static uint32_t traced_drops;
+    uint32_t drops = s_rx_dropped;
+    if (drops != traced_drops) {
+        char msg[48];
+        int n = snprintf(msg, sizeof(msg), "BLE bytes dropped: %lu",
+                         (unsigned long)(drops - traced_drops));
+        obd_trace_put('I', msg, (size_t)n);
+        traced_drops = drops;
+    }
     uint8_t buf[RX_CHUNK];
     for (int i = 0; i < RX_DRAIN_MAX; i++) {
         size_t n = xStreamBufferReceive(s_rx, buf, sizeof(buf), 0);
         if (n == 0) break;
+        obd_trace_put('<', (const char *)buf, n);
         vp_engine_on_rx(s_engine, buf, n);
     }
 }
@@ -1252,6 +1289,7 @@ static void obd_task(void *arg)
                 continue;
             }
             rx_discard();
+            trace_link_up();
             vp_engine_link_up(s_engine);
             s_engine_up = true;
         }
@@ -1296,6 +1334,7 @@ static void start_task(void)
     }
     if (!s_tx_done) s_tx_done = xSemaphoreCreateBinaryStatic(&s_tx_done_storage);
     if (!s_rx) s_rx = xStreamBufferCreateWithCaps(RX_BUF_BYTES, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    obd_trace_init();
     if (!s_rx || !app_task_start(APP_TASK_OBD_POLL_BLE, obd_task, NULL)) {
         ESP_LOGE(TAG, "obd_poll start failed (rx %p)", (void *)s_rx);
         portENTER_CRITICAL(&s_lock);
