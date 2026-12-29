@@ -157,3 +157,38 @@ void obd_trace_flush(void)
     }
     storage_job_unlock();
 }
+
+esp_err_t obd_trace_read(int index, uint32_t offset, char *buf, size_t cap,
+                         size_t *len, uint32_t *size)
+{
+    if (index < 0 || index >= FILE_COUNT_MAX) return ESP_ERR_NOT_FOUND;
+    if (!sd_card_is_mounted()) return ESP_ERR_INVALID_STATE;
+    if (!storage_job_lock(pdMS_TO_TICKS(1000))) return ESP_ERR_TIMEOUT;
+
+    char path[sizeof(s_path)];
+    trace_path(path, sizeof(path), index);
+    esp_err_t err = ESP_ERR_NOT_FOUND;
+    FILE *f = sd_card_exists(path) ? fopen(path, "rb") : NULL;
+    if (f) {
+        long end = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+        err = ESP_FAIL;
+        if (end >= 0) {
+            size_t want = offset < (uint32_t)end ? (uint32_t)end - offset : 0;
+            if (want > cap) want = cap;
+            *size = (uint32_t)end;
+            *len = want;
+            if (want == 0 || (fseek(f, (long)offset, SEEK_SET) == 0 &&
+                              sd_card_read(f, buf, want) == want)) {
+                err = ESP_OK;
+            }
+        }
+        fclose(f);
+    }
+    storage_job_unlock();
+
+    for (size_t i = 0; err == ESP_OK && i < *len; i++) {
+        char c = buf[i];
+        if (c != '\r' && c != '\n' && (c < 0x20 || c > 0x7E)) buf[i] = '?';
+    }
+    return err;
+}

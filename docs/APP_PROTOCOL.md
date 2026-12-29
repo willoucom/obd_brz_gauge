@@ -138,6 +138,7 @@ App 的主题、开机动画、车型安装/启用和主题删除每次操作都
 | `{"op":"vehicle.activate","id":"..."}` | `{"ok":true,"pending":"..."}` | 下次启动启用；支持 `obd2.generic` |
 | `{"op":"vehicle.clear","confirm":true}` | `{"ok":true,"cleared":true,"pending":"obd2.generic"}` | 需显式确认；清空已安装车型 JSON 与 SD `/OBD/CFG/vehicles` 镜像（含当前车型），需要已挂载 SD；保存下次启动使用内置车型，保留本次运行的编译态指针；不自动重启。删除失败返回 `ok:false`，可能已有部分文件删除；CATALOG / IMPORT / EXPORT 模板及主题/动画保留 |
 | `{"op":"theme.erase"}` | `{"ok":true,"deleted":true}` | 释放主题页面，删除当前 SD 主题目录和选择；`false` 表示未找到主题包 |
+| `{"op":"trace.read","file":0,"offset":0}` | `{"ok":true,"size":5120,"data":"..."}` | 从 `offset` 起读取 SD `/OBD/EXPORT/OBDnnn.TXT`（`nnn` 为 `file`，0–999，用完后从 0 重新编号）的 ELM327 通信记录；仅保留最近 20 个文件，因此最小编号不一定是 0；`size` 为文件总字节数，`data` 每次最多 1920 字节，到达末尾时为空，非文本字节以 `?` 代替。文件不存在返回错误 `trace not found`；存储忙返回 `storage busy` 与 `retryable:true` |
 | `{"op":"reboot"}` | `{"ok":true}` | 先回复，再延时重启 |
 
 点击“删除当前主题”后网页单独请求重启，恢复内置默认主题；安装本地或社区主题时，网页先校验新主题包，再用 `theme.erase` 检测并清理当前主题，没有主题时直接继续，收到成功确认后上传并启用新主题，期间不单独重启。其他主题和公共开机动画保留。网页需要 Chrome/Edge 的 Web Serial 和 HTTPS 或 localhost；以下 USB 应用态协议要求 ESP32-S3 原生 USB，CH340/CP210x 只用于固件刷写。

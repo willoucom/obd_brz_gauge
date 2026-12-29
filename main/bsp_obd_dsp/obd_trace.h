@@ -1,6 +1,9 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
+
+#include "esp_err.h"
 
 /*
  * Raw ELM327 exchange trace, written to /OBD/EXPORT/OBDnnn.TXT (one file per
@@ -18,3 +21,11 @@ void obd_trace_init(void);
 void obd_trace_put(char tag, const char *text, size_t len);
 /* Append the buffered lines to the card. Only from the storage task (single consumer). */
 void obd_trace_flush(void);
+/*
+ * Read up to `cap` bytes of trace file `index` from `offset`. Non-text bytes
+ * (a write cut by a power loss) are returned as '?'. Any task, without lvgl_mux.
+ * ESP_ERR_INVALID_STATE without a card, ESP_ERR_TIMEOUT when the storage is
+ * busy, ESP_ERR_NOT_FOUND without that file.
+ */
+esp_err_t obd_trace_read(int index, uint32_t offset, char *buf, size_t cap,
+                         size_t *len, uint32_t *size);

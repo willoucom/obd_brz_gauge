@@ -8,10 +8,15 @@
 #include "app_obd_dsp/theme_library.h"
 #include "app_obd_dsp/first_boot_migration.h"
 #include "app_obd_dsp/ota_wifi_server.h"
+#include "bsp_obd_dsp/obd_trace.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
 extern SemaphoreHandle_t lvgl_mux;
+
+/* JSON escaping can double the text, and one reply must fit the 4096-byte USB
+ * TX buffer (bootmedia_serial.c). */
+#define TRACE_CHUNK 1920
 
 char *device_serial_rpc(const char *json, bool *restart)
 {
@@ -124,6 +129,33 @@ char *device_serial_rpc(const char *json, bool *restart)
                                      err == ESP_ERR_TIMEOUT || preparing);
             }
         }
+    } else if (!strcmp(name, "trace.read")) {
+        const cJSON *file = cJSON_GetObjectItemCaseSensitive(request, "file");
+        const cJSON *offset = cJSON_GetObjectItemCaseSensitive(request, "offset");
+        char *text = malloc(TRACE_CHUNK + 1);
+        if (!text) {
+            cJSON_AddStringToObject(response, "error", "insufficient memory");
+        } else if (!cJSON_IsNumber(file) || !cJSON_IsNumber(offset) || offset->valuedouble < 0) {
+            cJSON_AddStringToObject(response, "error", "missing or invalid file or offset");
+        } else {
+            size_t len = 0;
+            uint32_t size = 0;
+            esp_err_t err = obd_trace_read(file->valueint, (uint32_t)offset->valuedouble,
+                                           text, TRACE_CHUNK, &len, &size);
+            ok = err == ESP_OK;
+            if (ok) {
+                text[len] = '\0';
+                cJSON_AddNumberToObject(response, "size", size);
+                cJSON_AddStringToObject(response, "data", text);
+            } else {
+                cJSON_AddStringToObject(response, "error",
+                    err == ESP_ERR_NOT_FOUND ? "trace not found"
+                    : err == ESP_ERR_INVALID_STATE ? "SD card is not mounted"
+                    : err == ESP_ERR_TIMEOUT ? "storage busy" : "trace read failed");
+                if (err == ESP_ERR_TIMEOUT) cJSON_AddBoolToObject(response, "retryable", true);
+            }
+        }
+        free(text);
     } else if (!strcmp(name, "hello")) {
         ok = true;
         cJSON_AddNumberToObject(response, "usb_management", 1);
