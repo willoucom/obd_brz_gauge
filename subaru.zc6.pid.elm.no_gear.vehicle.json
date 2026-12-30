@@ -170,7 +170,7 @@
         {
           "req": "2101",
           "multiframe": true,
-          "byte_from_end": 5,
+          "byte_from_end": 4,
           "valid": [
             -10,
             150
