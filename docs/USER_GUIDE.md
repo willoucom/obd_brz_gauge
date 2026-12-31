@@ -61,12 +61,13 @@ BLE SCAN 列表按 MAC 区分设备，并在名称下显示完整地址。保存
 | CHART | 曲线页 | 下滑曲线源配置 / **上滑报警阈值** |
 | TPMS | 四轮压力 / 温度 | 点击轮位查看完整诊断数据 |
 | 版本页 | 固件 build tag、BLE 连接状态与设备名 | 见下方隐藏入口 |
+| NAVIGATION | 手机导航的下一步方向；仅在开启后出现，位于版本页与环的第一页之间，见 [手机导航](#手机导航catdrive) | — |
 
 运行时主题有多页时，左右切页先在后台准备目标图片，当前页保持显示和刷新，准备好后再切换。准备中重复切页不会排队；离开页面会取消本次跳转，失败时保留当前页。字体和控件创建仍可能带来短暂停顿，实际速度也受 SD 卡和可用内存影响。
 
 **版本页是功能枢纽**：
 
-- **上滑** → CONNECTIONS，选择 **ELM327 PAIRING**、**TPMS PAIRING** 或 **SKY HUB PAIRING**（仅 ALONE / MASTER）；从表的第一项为 **GAUGE MASTER PAIRING**，进入 FIND MASTER 扫描
+- **上滑** → CONNECTIONS，选择 **ELM327 PAIRING**、**TPMS PAIRING** 或 **SKY HUB PAIRING**（仅 ALONE / MASTER）；从表的第一项为 **GAUGE MASTER PAIRING**，进入 FIND MASTER 扫描；**NAVIGATION: ON/OFF** 开关仅在 ALONE 角色显示
 - **下滑** → 设置页
 - **OTA 按钮** → OTA 升级模式（见 [FLASH.md](FLASH.md#app-ota-升级（双槽回滚）)）
 - 左右滑 → 回到仪表环
@@ -144,15 +145,32 @@ tpms_ble: sensor=123456 device=AA:BB:CC:DD:EE:FF type=0 rssi=-55 pressure_pa=251
 
 若没有目标编号，请记录完整扫描周期，并唤醒传感器后重扫；未出现不能据此断定设备损坏，也可能不是当前支持的协议或尚未发出广播。实际 `18010F` 应来自 `raw[23:26] = 0F 01 18` 且校验通过，不能仅凭原始数据偶然出现相同字节认定。日志含设备地址，公开分享前注意隐私。
 
+## 手机导航（CatDrive）
+
+仪表可通过 Android 手机上的 [CatDrive](https://github.com/maisonsmd/esp32-google-maps) App 显示 Google Maps 导航的下一步方向：箭头、到下一个转弯的距离、道路说明、剩余距离和到达时间。仪表不直接连接 Google Maps，由 CatDrive 读取导航通知并经蓝牙转发。
+
+1. 角色须为 `ALONE`。从版本页上滑进入 `CONNECTIONS`，点击 **NAVIGATION: OFF** 切换为 `ON`，然后重启仪表。默认关闭；`MASTER` / `SLAVE` 不显示此开关，也不启动导航。
+2. CatDrive 没有现成的安装包：用 Android Studio 编译其仓库中的 `android-app` 并安装到手机。
+3. 在 CatDrive 的 `Settings` 页授予 `Permissions` 下的全部权限，并打开 **Run services**。
+4. 点击 **Select a device**，选择 **SkyGaugeNav**。
+5. 在版本页左滑进入 **NAVIGATION** 页，或从环的第一页右滑进入；旋钮同样有效。
+
+| 页面显示 | 含义 |
+|----------|------|
+| Connect from the CatDrive app | 手机未连接 |
+| Phone connected / No trip | 已连接，没有正在进行的导航 |
+
+手机断开时，上一条方向立即清除。CatDrive 设置中的主题、亮度和限速对仪表无效。仪表字体只含 ASCII，重音字母显示为基本字母（`é` → `e`），其他字符显示为 `?`。导航与 RaceChrono 共用手机蓝牙连接，每次开机只启动其中一个。连接未加密，也不需要配对码：开启后，附近的手机都可以连接。
+
 ## 设置页
 
 | 设置项 | 说明 |
 |--------|------|
-| BOOT PAGE | 开机默认页（TEMP / INFO / CHART / NEEDLE / GEAR / RPM / SPEED / TPMS）|
+| BOOT PAGE | 开机默认页（TEMP / INFO / CHART / NEEDLE / GEAR / RPM / SPEED / TPMS / NAV）；NAV 为手机导航页，NAVIGATION 未运行时改为进入 TEMP |
 | VEHICLE | 打开车型页，查看已安装配置并选择启用；切换后按页面提示重启生效 |
 | THEME | 选择已注册主题；主题切换后设备自动重启以应用外观 |
 | 亮度 | 10–100% |
-| RACECHRONO | ON=完整 BLE 服务（RaceChrono + 配对）；OFF=最小模式（主表只保留配对服务并广播，其他角色不开 BLE 服务、不广播），省内存 |
+| RACECHRONO | ON=完整 BLE 服务（RaceChrono + 配对）；OFF=最小模式（主表只保留配对服务并广播，其他角色不开 BLE 服务、不广播），省内存。ALONE 角色开启 NAVIGATION 时，RaceChrono 服务不启动 |
 | 下滑 → MULTI-GAUGE | 三连表角色与开机动画设置（见下）|
 
 车型页可选择已安装的配置；车型配置的安装和导入仍通过网页或 App 完成。Theme 用于选择固件中已注册的主题。仪表不提供 SD 卡管理入口；SD 卡由固件在后台用于存放车型配置、主题及媒体资源。

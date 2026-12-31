@@ -91,12 +91,13 @@ the Logo, and a failed theme preparation falls back to the built-in page. Theme 
 | CHART | Chart page | Down: chart source config / **up: alarm thresholds** |
 | TPMS | Four-wheel pressure / temperature | Tap a wheel for full diagnostics |
 | Version page | Firmware build tag, BLE status and device name | see hidden entries below |
+| NAVIGATION | Next direction from the phone; present only when enabled, between the version page and the first page of the ring, see [Phone navigation](#phone-navigation-catdrive) | — |
 
 For multi-page runtime themes, left/right navigation prepares target images in the background while the current page remains visible and refreshing, then switches when ready. Repeated navigation during preparation is not queued; leaving cancels the pending transition, and failure keeps the current page. Font and widget creation can still briefly stall; SD speed and available memory also affect the result.
 
 **The version page is the hub**:
 
-- **Swipe up** → CONNECTIONS, then **ELM327 PAIRING**, **TPMS PAIRING** or **SKY HUB PAIRING** (ALONE / MASTER only); on slaves the first option is **GAUGE MASTER PAIRING**, opening FIND MASTER
+- **Swipe up** → CONNECTIONS, then **ELM327 PAIRING**, **TPMS PAIRING** or **SKY HUB PAIRING** (ALONE / MASTER only); on slaves the first option is **GAUGE MASTER PAIRING**, opening FIND MASTER; the **NAVIGATION: ON/OFF** switch is shown for the ALONE role only
 - **Swipe down** → Settings
 - **OTA button** → OTA update mode (app pairing, see [FLASH.en.md](FLASH.en.md#app-ota-upgrade-dual-slot-rollback))
 - Swipe left/right → back to the gauge ring
@@ -178,15 +179,32 @@ Each valid ID is logged on first sight, once more for its first nonempty scan re
 
 If the target ID is absent, record a complete scan cycle and retry after waking the sensor. Absence does not prove device failure: its protocol may be unsupported or it may not yet be broadcasting. An actual `18010F` must come from `raw[23:26] = 0F 01 18` with a valid CRC; coincidental matching bytes are not identification. Logs contain device addresses, so consider privacy before sharing.
 
+## Phone navigation (CatDrive)
+
+Through the [CatDrive](https://github.com/maisonsmd/esp32-google-maps) app on an Android phone, the gauge can show the next Google Maps direction: arrow, distance to the next turn, road instruction, remaining distance and arrival time. The gauge does not connect to Google Maps itself; CatDrive reads the navigation notification and forwards it over Bluetooth.
+
+1. The role must be `ALONE`. Swipe up on the version page to open `CONNECTIONS`, tap **NAVIGATION: OFF** to switch it to `ON`, then reboot the gauge. It is off by default; `MASTER` / `SLAVE` hide the switch and never start navigation.
+2. CatDrive has no ready-made package: build `android-app` from its repository with Android Studio and install it on the phone.
+3. On the CatDrive `Settings` page, grant everything under `Permissions`, then turn on **Run services**.
+4. Tap **Select a device** and choose **SkyGaugeNav**.
+5. Swipe left on the version page to open the **NAVIGATION** page, or swipe right from the first page of the ring; the knob works too.
+
+| Page shows | Meaning |
+|------------|---------|
+| Connect from the CatDrive app | Phone not connected |
+| Phone connected / No trip | Connected, no navigation in progress |
+
+When the phone disconnects, the last direction is cleared at once. The theme, brightness and speed limit in the CatDrive settings have no effect on the gauge. The gauge fonts hold ASCII only, so accented letters show as their base letter (`é` → `e`) and other characters as `?`. Navigation and RaceChrono share the phone's Bluetooth link, and only one of them starts per boot. The link is unencrypted and needs no pairing code: while enabled, any nearby phone can connect.
+
 ## Settings page
 
 | Setting | Description |
 |---------|-------------|
-| BOOT PAGE | Landing page after boot (TEMP / INFO / CHART / NEEDLE / GEAR / RPM / SPEED / TPMS)|
+| BOOT PAGE | Landing page after boot (TEMP / INFO / CHART / NEEDLE / GEAR / RPM / SPEED / TPMS / NAV); NAV is the phone navigation page and falls back to TEMP while NAVIGATION is not running |
 | VEHICLE → OPEN | Open the vehicle page to review installed profiles and activate one; reboot as prompted for the change to take effect |
 | THEME | Select a registered theme; the device restarts to apply its appearance |
 | Brightness | 10–100% |
-| RACECHRONO | ON = full BLE services (RaceChrono + pairing); OFF = minimal mode (a master keeps only the pairing service and advertises it; other roles run no BLE service and do not advertise) to save memory |
+| RACECHRONO | ON = full BLE services (RaceChrono + pairing); OFF = minimal mode (a master keeps only the pairing service and advertises it; other roles run no BLE service and do not advertise) to save memory. With NAVIGATION on in the ALONE role, the RaceChrono service does not start |
 | Swipe down → MULTI-GAUGE | Triple-gauge role and boot-animation settings (see below)|
 
 Select an installed profile on the vehicle page; install or import vehicle profiles through the web UI or App. THEME selects a theme registered in the firmware. The gauge has no SD-card management entry; firmware uses the card in the background for vehicle profiles, themes and media resources.

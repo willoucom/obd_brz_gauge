@@ -76,6 +76,9 @@ void _ui_screen_change(lv_obj_t **target, lv_scr_load_anim_t anim, int speed, in
     lv_scr_load(*target);
 }
 nvs_user_cfg_t nvs_cfg_read(void) { return config; }
+esp_err_t nvs_cfg_update(const nvs_user_cfg_t *base, const nvs_user_cfg_t *updated)
+{ (void)base; config = *updated; return ESP_OK; }
+bool catdrive_nav_is_running(void) { return false; }
 static int16_t alarm_threshold = INT16_MAX;
 int16_t nvs_chart_alarm_get(uint8_t item) { (void)item; return alarm_threshold; }
 void nvs_chart_alarm_set(uint8_t item, int16_t value)
@@ -343,6 +346,19 @@ int main(void)
     config.device_role=ESPNOW_ROLE_STANDALONE;
     lv_event_send(ui_ScreenPageBluetooth,LV_EVENT_SCREEN_LOADED,NULL);
     assert(!lv_obj_has_flag(lv_obj_get_parent(find_text(lv_scr_act(),"SKY HUB PAIRING")),LV_OBJ_FLAG_HIDDEN));
+    /* NAVIGATION is offered to standalone gauges only and takes effect at the next boot. */
+    lv_obj_t *navigation = lv_obj_get_parent(find_text(lv_scr_act(), "NAVIGATION: OFF"));
+    assert(!lv_obj_has_flag(navigation, LV_OBJ_FLAG_HIDDEN));
+    click("NAVIGATION: OFF");
+    assert(config.nav_enabled && find_text(lv_scr_act(), "NAVIGATION: ON\nREBOOT TO APPLY"));
+    capture("navigation-menu");
+    click("NAVIGATION: ON");
+    assert(!config.nav_enabled);
+    config.device_role = ESPNOW_ROLE_MASTER;
+    lv_event_send(ui_ScreenPageBluetooth, LV_EVENT_SCREEN_LOADED, NULL);
+    assert(lv_obj_has_flag(navigation, LV_OBJ_FLAG_HIDDEN));
+    config.device_role = ESPNOW_ROLE_STANDALONE;
+    lv_event_send(ui_ScreenPageBluetooth, LV_EVENT_SCREEN_LOADED, NULL);
     click("TPMS PAIRING");
     assert(yielded && !active && starts == 0);
     capture("wheels");

@@ -35,6 +35,7 @@ main/
 │   ├── espnow_link / espnow_v6  # 三连表 ESP-NOW 链路（v6 TLV，兼容过渡期接受 v5）
 │   ├── ble_hub           # GAP/GATTC/GATTS 事件按 app_id 统一分发、扫描与连接仲裁
 │   ├── racechrono_ble_diy # RaceChrono DIY BLE GATT 服务 + 配对服务
+│   ├── catdrive_nav / catdrive_proto  # CatDrive 手机导航 BLE 服务 + 纯 C 解码器
 │   ├── gauge_pair_ble_client # 从表 FIND MASTER 扫描（与 OBD 扫描共用页面）
 │   ├── nvs_app / nvs_storage  # 应用 NVS（nvs_app 分区）与用户配置 NVS（新字段只能追加到末尾）
 │   ├── config_part       # config 分区（LittleFS）挂载辅助
@@ -72,6 +73,7 @@ main/
     │                     #   Intro/Vehicle
     ├── ui_tpms.c         # 手写四轮胎压总览和完整诊断详情
     ├── ui_bluetooth.c    # 手写蓝牙配对菜单与四轮胎压绑定页
+    ├── ui_navigation.c   # 手写手机导航页（仅 NAVIGATION 开启时进入轮播环）
     ├── ui_ext.c          # 手写扩展（扫表动画、展厅模式、开机动画调度、主题选择状态轮询）——
     │                     #   SquareLine 重导出时不会覆盖
     ├── ui_sweep.c        # 自检扫表单调时钟（16 ms 显示 / 40 ms 同步槽；无 LVGL 依赖）
@@ -125,7 +127,7 @@ ELM 自动重连在 NVS 有 MAC 或设备名称时启动；优先精确匹配 MA
 → ui_init（含 theme_engine_init）→ ui_ext_init → app_event_init
 → 按角色分支：从表 = ESP-NOW slave + RaceChrono；主表/独立 = ELM327 BLE
   （仅已绑定 MAC 才自动连接）+ ADS1115 油压（仅 V1 板，且当前车型不走 OBD 油压时）
-  + ESP-NOW master（仅 MASTER）+ RaceChrono
+  + ESP-NOW master（仅 MASTER）+ RaceChrono（独立且 NAVIGATION 开启时改为 CatDrive 导航）
 → storage_service_start（按 SD 状态每 1/3/10s 轮询；卡任务在启动 5s 后 / 插卡时 / OTA 结束时触发）
 → bootmedia_serial_start（常驻 USB 接收任务，优先级 3）
 → ota_valid task（15s 自检标记槽位有效）
@@ -309,7 +311,7 @@ ctest --test-dir build/host/<suite> --output-on-failure
 ```
 
 `<suite>` 对应 `test/host/` 下的目录：`rules`（规则引擎，38 组黄金向量 + 输出缓存对照）、
-`vehicle`（车型 RPN 编译/校验/golden 请求序列）、`espnow`（v5/v6 编解码 + RaceChrono 筛选调度）、
+`vehicle`（车型 RPN 编译/校验/golden 请求序列）、`espnow`（v5/v6 编解码 + RaceChrono 筛选调度 + CatDrive 导航解码）、
 `media`（OBV1 解析 + legacy delta 流 + CRC 对照 + 真实视频控制等待）、`engine`（车型轮询引擎，golden
 请求序列）、`theme`（主题引擎：layout/overlay/sidecar/像素转换；theme_tick 缓存活动页并索引动态绑定项）、`signal_store`（信号批量读取、过期判定与性能统计分桶）、
 `storage`（真实存储服务，有槽/无槽双配置，启动/热插拔/OTA/重试时序；SDK/RTOS 边界为 stub）。

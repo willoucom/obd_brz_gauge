@@ -3,7 +3,7 @@
 [English](APP_PROTOCOL.en.md) | 简体中文
 
 设备在 OTA 模式下暴露的 WiFi HTTP API（App 用的 `/ota/*`）、网页 USB 管理协议，
-以及三连表之间的 ESP-NOW 帧格式。用户侧的烧录与升级操作见 [FLASH.md](FLASH.md)。
+三连表之间的 ESP-NOW 帧格式，以及接收 CatDrive 导航的 BLE 服务。用户侧的烧录与升级操作见 [FLASH.md](FLASH.md)。
 
 ## OTA 模式下设备暴露什么
 
@@ -397,3 +397,23 @@ v5 帧不带挡位和 `veh.*`，所以只有主表和所有从表都是新固件
 - 每帧 mask 是完整的当前有效集合。signal store 原子更新 Hub 来源和值；普通 OBD/本地 ADC 写入和失效不能覆盖被接管字段。2 秒无有效新帧会释放 Hub 来源。Hub 不改 `sys.obd_link`；OBD 调度从当前需求中扣除 Hub 接管字段，共享请求按剩余所需信号继续。
 - MASTER 另发 type 7、目标 `FF:FF:FF:FF:FF:FF` 的新扩展，把当前 Hub 有效字段原子快照转给新版 SLAVE。SLAVE 仅接受已绑定主表，WiFi 回调只入队，由从表 worker 应用、处理换绑和 2 秒超时；独立来源不受 ELM link gating。旧 v5/v6 DATA 与退役槽位完全不变。
 - 主表持久化在 `nvs_app` namespace `hub` / key `mac`（6 字节），不增改 `nvs_user_cfg_t`；Hub 在其默认 NVS namespace `skyhub` / key `gauge`（6 字节）。OTA 等待 Hub worker 完成退出后才 deinit ESP-NOW，不在回调或 LVGL task 写 NVS。
+
+## CatDrive 导航 BLE 服务
+
+`nav_enabled` 开启且角色为 ALONE 时，仪表作为 BLE 外设以 `SkyGaugeNav` 广播，供 CatDrive App 连接；此时不启动 RaceChrono 服务。实现见 `catdrive_nav.c`（BLE）和 `catdrive_proto.c`（解码）。
+
+服务 UUID 为 `ec91d7ab-e87c-48d5-adfa-cc4b2951298a`，所有特征仅支持 write：
+
+| 特征 | UUID | 仪表的处理 |
+|------|------|------------|
+| SETTINGS | `9d37a346-63d3-4df6-8eee-f0242949f59f` | 忽略 |
+| NAV | `0b11deef-1563-447f-aece-d3dfeb1c1f20` | 解码 |
+| NAV_ICON | `d4d8fcca-16b2-4b8e-8ed5-90137c44a8ad` | 解码 |
+| GPS_SPEED | `98b6073a-5cf3-4e73-b6d3-f8e05fa018a9` | 忽略 |
+
+- 向不存在的特征写入会使 App 停止发送，因此忽略的特征也必须存在。
+- 每次写入是一条完整消息；仪表接受 MTU 517，不处理 prepared write。
+- NAV：UTF-8 文本，每行一个 `key=value`。使用 `nextRd`、`nextRdDesc`、`distToNext`、`totalDist`、`eta` 和 `iconHash`，其他键忽略。所有文本为空表示导航结束。
+- NAV_ICON：10 个字符的 hash、`;`，然后是 496 字节图标（64×62，每像素 1 bit，高位在前）。
+- App 每次连接对同一图标只发送一次，因此仪表保留最近收到的 64 个，并按 `iconHash` 查找。
+- 手机断开时清除导航状态并恢复广播。

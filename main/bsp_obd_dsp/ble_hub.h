@@ -32,6 +32,7 @@ typedef enum {
     BLE_HUB_APP_RACECHRONO = 0x52,  /* GATTS: RaceChrono DIY */
     BLE_HUB_APP_GAUGE_PAIR = 0x53,  /* GATTC: multi-gauge pairing */
     BLE_HUB_APP_TPMS       = 0x54,  /* GAP: TPMS sensor pairing */
+    BLE_HUB_APP_CATDRIVE   = 0x55,  /* GATTS: CatDrive navigation (never together with RaceChrono) */
 } ble_hub_app_t;
 
 typedef struct {

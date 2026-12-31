@@ -39,6 +39,7 @@
 #include "bsp_obd_dsp/elm327_ble_client.h"
 #include "bsp_obd_dsp/espnow_link.h"
 #include "bsp_obd_dsp/racechrono_ble_diy.h"
+#include "bsp_obd_dsp/catdrive_nav.h"
 #if HW_HAS_ADS1115_OIL_PRESSURE
 #include "bsp_obd_dsp/ads1115_oil_pressure.h"
 #endif
@@ -484,8 +485,13 @@ void app_main(void)
             espnow_link_start_standalone();
         }
 
-        /* 8.4 Start RaceChrono BLE GATTS immediately after ESP-NOW (Master/Standalone). */
-        racechrono_ble_diy_start(user_cfg.rc_enabled);
+        /* 8.4 Start the phone BLE GATTS immediately after ESP-NOW: CatDrive navigation or
+               RaceChrono. A master always keeps RaceChrono, whose module also serves slave pairing. */
+        if (user_cfg.nav_enabled && !espnow_on) {
+            catdrive_nav_start();
+        } else {
+            racechrono_ble_diy_start(user_cfg.rc_enabled);
+        }
     }
 
     /* SD insert/remove polling + background card jobs (inbox, config mirror, IMPORT scan) */

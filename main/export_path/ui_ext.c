@@ -16,8 +16,10 @@
 #include "ui_ext.h"
 #include "ui_theme_navigation.h"
 #include "ui_tpms.h"
+#include "ui_navigation.h"
 #include "ui.h"
 #include "bsp_obd_dsp/hw/hw_board.h"
+#include "bsp_obd_dsp/catdrive_nav.h"
 #include "bsp_obd_dsp/knob.h"
 #include "bsp_obd_dsp/nvs_storage.h"
 #include "bsp_obd_dsp/espnow_link.h"
@@ -396,7 +398,9 @@ static void boot_enter_default_page(void)
 
     lv_obj_t **target_scr = NULL;
     void (*target_init)(void) = NULL;
-    // Default page (NVS indices, append only): 0=Temp,1=Info,2=Chart,3=Needle,4=Gear,5=Rpm,6=Speed,7=TPMS
+    // Default page (NVS indices, append only): 0=Temp,1=Info,2=Chart,3=Needle,4=Gear,5=Rpm,6=Speed,7=TPMS,8=Navigation
+    // The navigation page only exists while its service runs.
+    if (pg_cfg.default_page == 8 && !catdrive_nav_is_running()) pg_cfg.default_page = 0;
     switch(pg_cfg.default_page) {
         case 0: target_scr = &ui_ScreenPageTemp;  target_init = ui_ScreenPageTemp_screen_init;  break;
         case 1: target_scr = &ui_ScreenPageInfo;  target_init = ui_ScreenPageInfo_screen_init;  break;
@@ -406,6 +410,7 @@ static void boot_enter_default_page(void)
         case 5: target_scr = &ui_ScreenPageRpm;   target_init = ui_ScreenPageRpm_screen_init;   break;
         case 6: target_scr = &ui_ScreenPageSpeed; target_init = ui_ScreenPageSpeed_screen_init; break;
         case 7: target_scr = &ui_ScreenPageTPMS; target_init = ui_ScreenPageTPMS_screen_init; break;
+        case 8: target_scr = &ui_ScreenPageNavigation; target_init = ui_ScreenPageNavigation_screen_init; break;
         default: target_scr = &ui_ScreenPageTemp; target_init = ui_ScreenPageTemp_screen_init;  break;
     }
     if(*target_scr == NULL) target_init();
@@ -876,7 +881,8 @@ static void theme_lib_timer_cb(lv_timer_t *t)
  * ================================================================ */
 #define KNOB_UI_POLL_MS 20
 
-/* Same order as the swipe handlers in ui.c / ui_tpms.c. */
+/* Same order as the swipe handlers in ui.c / ui_tpms.c. The optional NAVIGATION
+ * page sits between the version page and the first page; see knob_change_page(). */
 static const struct {
     lv_obj_t **screen;
     void (*init)(void);
@@ -898,6 +904,13 @@ static void knob_change_page(int step)
     lv_obj_t *scr = lv_scr_act();
     int theme_pages = theme_page_list_count();
 
+    if (scr == ui_ScreenPageNavigation) {
+        ui_navigation_leave(step > 0);
+        return;
+    }
+    if ((scr == ui_ScreenPageEasterEgg && step > 0) || (scr == ui_ScreenPageGear && step < 0)) {
+        if (ui_navigation_open()) return;
+    }
     if (scr == ui_ScreenPageThemeGauge) {
         int target = ui_theme_gauge_page_index + step;
         if (target >= 0 && target < theme_pages) {
@@ -905,6 +918,7 @@ static void knob_change_page(int step)
             return;
         }
         ui_theme_navigation_cancel();
+        if (target < 0 && ui_navigation_open()) return;
         _ui_screen_change(&ui_ScreenPageEasterEgg, LV_SCR_LOAD_ANIM_FADE_ON, 5, 0, ui_ScreenPageEasterEgg_screen_init);
         return;
     }

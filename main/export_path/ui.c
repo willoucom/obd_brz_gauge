@@ -9,6 +9,7 @@
 #include "ui_ext.h"
 #include "ui_bluetooth.h"
 #include "ui_tpms.h"
+#include "ui_navigation.h"
 #include "app_obd_dsp/tpms_theme_source.h"
 #include "ui_disp_item.h"
 #include "ui_metric_layout.h"
@@ -408,7 +409,7 @@ static uint32_t ui_refresh_period_ms_for_screen(lv_obj_t *scr,
     if (scr == ui_ScreenPageSettings || scr == ui_ScreenPageMultiGauge ||
         scr == ui_ScreenPageVehicle ||
         scr == ui_ScreenPageBluetooth || scr == ui_ScreenPageTPMSPairing ||
-        scr == ui_ScreenPageSkyHub ||
+        scr == ui_ScreenPageSkyHub || scr == ui_ScreenPageNavigation ||
         scr == ui_ScreenPageBLEScan || scr == ui_ScreenPageOTAMode || scr == ui_ScreenPageODBProtocal ||
         scr == ui_ScreenPageTempCustom || scr == ui_ScreenPageInfoCustom ||
         scr == ui_ScreenPageNeedleConfig || scr == ui_ScreenPageChartConfig ||
@@ -908,7 +909,8 @@ void ui_event_gear_background(lv_event_t * e)
         lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
         if(dir == LV_DIR_RIGHT) {
             lv_indev_wait_release(lv_indev_get_act());
-            _ui_screen_change(&ui_ScreenPageEasterEgg, LV_SCR_LOAD_ANIM_FADE_ON, 5, 0, &ui_ScreenPageEasterEgg_screen_init);
+            if (!ui_navigation_open())
+                _ui_screen_change(&ui_ScreenPageEasterEgg, LV_SCR_LOAD_ANIM_FADE_ON, 5, 0, &ui_ScreenPageEasterEgg_screen_init);
         }
         else if(dir == LV_DIR_LEFT) {
             lv_indev_wait_release(lv_indev_get_act());
@@ -954,9 +956,10 @@ void ui_event_theme_gauge_background(lv_event_t * e)
             if (ui_theme_gauge_page_index > 0) {
                 theme_gauge_switch(ui_theme_gauge_page_index - 1);
             } else {
-                // Before the first theme page → go to Info page (creating a loop)
+                // Before the first theme page → NAVIGATION if enabled, else Info page (creating a loop)
                 ui_theme_navigation_cancel();
-                _ui_screen_change(&ui_ScreenPageEasterEgg, LV_SCR_LOAD_ANIM_FADE_ON, 5, 0, &ui_ScreenPageEasterEgg_screen_init);
+                if (!ui_navigation_open())
+                    _ui_screen_change(&ui_ScreenPageEasterEgg, LV_SCR_LOAD_ANIM_FADE_ON, 5, 0, &ui_ScreenPageEasterEgg_screen_init);
             }
         }
     }
@@ -995,7 +998,7 @@ void ui_event_speed_background(lv_event_t * e)
         }
     }
 }
-// Carousel order: Gear → RPM → Speed → Temp → Info → Needle → OilPressure (CHART) → TPMS → version page → back to Gear
+// Carousel order: Gear → RPM → Speed → Temp → Info → Needle → OilPressure (CHART) → TPMS → version page → [NAVIGATION] → back to Gear
 // Swipe left = next page, swipe right = previous page
 void ui_event_temp_background(lv_event_t * e)
 {
@@ -1164,6 +1167,7 @@ void ui_event_easter_egg_background(lv_event_t * e)
         lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
         if(dir == LV_DIR_RIGHT || dir == LV_DIR_LEFT) {
             lv_indev_wait_release(lv_indev_get_act());
+            if (dir == LV_DIR_LEFT && ui_navigation_open()) return;
             // If a custom theme with pages is loaded, swipe left/right returns to theme pages
             if (theme_page_list_count() > 0) {
                 // Right swipe goes to last theme page, left swipe goes to first

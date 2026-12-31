@@ -5,6 +5,7 @@
 #include "bsp_obd_dsp/elm327_ble_client.h"
 #include "bsp_obd_dsp/ble_hub.h"
 #include "bsp_obd_dsp/espnow_link.h"
+#include "bsp_obd_dsp/catdrive_nav.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -13,7 +14,7 @@ lv_obj_t *ui_ScreenPageTPMSPairing;
 static const char *const k_wheel[] = {"FRONT LEFT", "FRONT RIGHT", "REAR LEFT", "REAR RIGHT"};
 static lv_obj_t *s_body, *s_status, *s_list;
 static lv_obj_t *s_rows[TPMS_SCAN_MAX];
-static lv_obj_t *s_elm_label, *s_hub_menu;
+static lv_obj_t *s_elm_label, *s_hub_menu, *s_nav_menu;
 static tpms_scan_result_t s_candidates[TPMS_SCAN_MAX];
 static size_t s_row_count;
 static unsigned s_wheel;
@@ -96,10 +97,31 @@ static void menu_gesture(lv_event_t *e)
     }
 }
 
+static void nav_menu_update(const nvs_user_cfg_t *cfg)
+{
+    /* catdrive_nav starts at boot only. */
+    bool enabled = cfg->nav_enabled != 0;
+    lv_label_set_text_fmt(lv_obj_get_child(s_nav_menu, 0), "NAVIGATION: %s%s", enabled ? "ON" : "OFF",
+                          enabled != catdrive_nav_is_running() ? "\nREBOOT TO APPLY" : "");
+}
+
+static void nav_toggle(lv_event_t *e)
+{
+    (void)e;
+    nvs_user_cfg_t base = nvs_cfg_read(), cfg = base;
+    cfg.nav_enabled = !base.nav_enabled;
+    if (nvs_cfg_update(&base, &cfg) == ESP_OK) nav_menu_update(&cfg);
+    else lv_label_set_text(lv_obj_get_child(s_nav_menu, 0), "SAVE FAILED");
+}
+
 static void menu_loaded(lv_event_t *e)
 {
     (void)e;
-    bool slave = nvs_cfg_read().device_role == ESPNOW_ROLE_SLAVE;
+    nvs_user_cfg_t cfg = nvs_cfg_read();
+    bool slave = cfg.device_role == ESPNOW_ROLE_SLAVE;
+    if (cfg.device_role == ESPNOW_ROLE_STANDALONE) lv_obj_clear_flag(s_nav_menu, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_nav_menu, LV_OBJ_FLAG_HIDDEN);
+    nav_menu_update(&cfg);
     if (slave) lv_obj_add_flag(s_hub_menu, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(s_hub_menu, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(s_elm_label, slave ? "GAUGE MASTER PAIRING" : "ELM327 PAIRING");
@@ -114,6 +136,9 @@ void ui_ScreenPageBluetooth_screen_init(void)
     lv_obj_add_event_cb(ui_ScreenPageBluetooth, menu_loaded, LV_EVENT_SCREEN_LOADED, NULL);
     button(ui_ScreenPageBluetooth, "TPMS PAIRING", 152, 44, menu_select, 1);
     s_hub_menu = button(ui_ScreenPageBluetooth, "SKY HUB PAIRING", 210, 44, menu_select, 2);
+    s_nav_menu = button(ui_ScreenPageBluetooth, "", 264, 42, nav_toggle, 0);
+    lv_obj_set_width(s_nav_menu, 200);   /* narrower: the round screen closes in here */
+    lv_obj_set_style_text_align(s_nav_menu, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_add_event_cb(ui_ScreenPageBluetooth, menu_gesture, LV_EVENT_GESTURE, NULL);
 }
 

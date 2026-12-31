@@ -54,6 +54,14 @@ target_include_directories(test_racechrono_filter PRIVATE "${REPO_ROOT}/main/bsp
 target_compile_options(test_racechrono_filter PRIVATE ${EH_WARN} -Wconversion -Wno-sign-conversion)
 add_test(NAME racechrono_filter COMMAND test_racechrono_filter)
 
+# CatDrive navigation messages (pure C decoder).
+add_executable(test_catdrive_proto
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_catdrive_proto.c"
+    "${REPO_ROOT}/main/bsp_obd_dsp/catdrive_proto.c")
+target_include_directories(test_catdrive_proto PRIVATE "${REPO_ROOT}/main/bsp_obd_dsp")
+target_compile_options(test_catdrive_proto PRIVATE ${EH_WARN} -Wconversion -Wno-sign-conversion)
+add_test(NAME catdrive_proto COMMAND test_catdrive_proto)
+
 # Compile the real worker/GATT wrapper and BLE lifecycle against deterministic
 # host primitives. No radio or ESP32 scheduler timing is simulated.
 add_executable(test_racechrono_stream

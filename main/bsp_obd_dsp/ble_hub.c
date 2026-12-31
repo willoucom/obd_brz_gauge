@@ -34,7 +34,7 @@
 
 static const char *TAG = "ble_hub";
 
-#define HUB_MAX_APPS        4
+#define HUB_MAX_APPS        5
 #define HUB_LOCAL_MTU       517     /* phone OTA app asks for 517; negotiated = min of both */
 #define HUB_NO_OWNER        (-1)
 #define HUB_STOP_SETTLE_MS  50

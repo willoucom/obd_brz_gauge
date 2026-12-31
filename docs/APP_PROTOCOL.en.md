@@ -3,7 +3,8 @@
 English | [简体中文](APP_PROTOCOL.md)
 
 The WiFi HTTP API the device exposes in OTA mode (`/ota/*` for the App), the web USB
-management protocol, plus the ESP-NOW frame format between triple-gauge units.
+management protocol, the ESP-NOW frame format between triple-gauge units, and the BLE
+service that receives CatDrive navigation.
 For the user-facing flashing and update flow see [FLASH.en.md](FLASH.en.md).
 
 ## What the device exposes in OTA mode
@@ -447,3 +448,23 @@ Independent of the existing gauge v5/v6 protocols, with no retired slots reused.
 - Each frame mask is the complete currently valid set. The signal store atomically updates Hub ownership and values; ordinary OBD/local ADC writes and invalidations cannot overwrite owned fields. Two seconds without a valid new frame releases Hub ownership. The Hub does not change `sys.obd_link`. OBD scheduling subtracts owned fields from current demand; shared requests continue for other required signals.
 - MASTER additionally sends type 7, targeted at `FF:FF:FF:FF:FF:FF`, with an atomic snapshot of current valid Hub fields for updated SLAVEs. SLAVE accepts only its bound master. Its WiFi callback only enqueues; the slave worker applies fields and handles rebinding and the 2-second timeout. Independent sources bypass ELM link gating. Existing v5/v6 DATA and retired slots are unchanged.
 - Gauge persistence uses `nvs_app` namespace `hub` / key `mac` (6 bytes), with no changes to `nvs_user_cfg_t`. The Hub uses its default NVS namespace `skyhub` / key `gauge` (6 bytes). OTA waits for the Hub worker to finish exiting before deinitializing ESP-NOW. NVS writes never run on the receive callback or LVGL task.
+
+## CatDrive navigation BLE service
+
+With `nav_enabled` on and the ALONE role, the gauge advertises as the BLE peripheral `SkyGaugeNav` for the CatDrive app; the RaceChrono service does not start. See `catdrive_nav.c` (BLE) and `catdrive_proto.c` (decoding).
+
+The service UUID is `ec91d7ab-e87c-48d5-adfa-cc4b2951298a`. Every characteristic supports write only:
+
+| Characteristic | UUID | On the gauge |
+|----------------|------|--------------|
+| SETTINGS | `9d37a346-63d3-4df6-8eee-f0242949f59f` | ignored |
+| NAV | `0b11deef-1563-447f-aece-d3dfeb1c1f20` | decoded |
+| NAV_ICON | `d4d8fcca-16b2-4b8e-8ed5-90137c44a8ad` | decoded |
+| GPS_SPEED | `98b6073a-5cf3-4e73-b6d3-f8e05fa018a9` | ignored |
+
+- The app stops sending after a write to a missing characteristic, so the ignored ones must exist too.
+- Each write is a whole message; the gauge accepts an MTU of 517 and does not handle prepared writes.
+- NAV: UTF-8 text, one `key=value` per line. `nextRd`, `nextRdDesc`, `distToNext`, `totalDist`, `eta` and `iconHash` are used; other keys are ignored. Every text empty means the trip ended.
+- NAV_ICON: a 10-character hash, `;`, then the 496-byte icon (64×62, 1 bit per pixel, most significant bit first).
+- The app sends a given icon only once per connection, so the gauge keeps the last 64 received and looks them up by `iconHash`.
+- When the phone disconnects, the navigation state is cleared and advertising resumes.

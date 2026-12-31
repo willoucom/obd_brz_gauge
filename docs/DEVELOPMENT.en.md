@@ -35,6 +35,7 @@ main/
 │   ├── espnow_link / espnow_v6  # Triple-gauge ESP-NOW link (v6 TLV; v5 still accepted during the transition)
 │   ├── ble_hub           # GAP/GATTC/GATTS events dispatched by app_id; arbitrates scanning and connections
 │   ├── racechrono_ble_diy # RaceChrono DIY BLE GATT service + pairing service
+│   ├── catdrive_nav / catdrive_proto  # CatDrive phone-navigation BLE service + pure-C decoder
 │   ├── gauge_pair_ble_client # slave FIND MASTER scan (shares the page with the OBD scan)
 │   ├── nvs_app / nvs_storage  # app-private NVS (nvs_app partition) and user-config NVS (new fields append at the end only)
 │   ├── config_part       # config partition (LittleFS) mount helpers
@@ -72,6 +73,7 @@ main/
     │                     #   Intro/Vehicle
     ├── ui_tpms.c         # hand-written four-wheel TPMS overview and full diagnostics
     ├── ui_bluetooth.c    # hand-written Bluetooth menu and per-wheel TPMS pairing pages
+    ├── ui_navigation.c   # hand-written phone navigation page (in the carousel only while NAVIGATION is on)
     ├── ui_ext.c          # hand-written extensions (sweep, showroom, boot animation scheduling, theme-library write poll) —
     │                     #   survives SquareLine re-exports
     ├── ui_sweep.c        # Self-test monotonic clock (16 ms rendering / 40 ms sync slots; no LVGL dependency)
@@ -129,7 +131,7 @@ Ordinary malloc: prefer PSRAM for every nonzero size (override the old sdkconfig
 → role branch: slave = ESP-NOW slave + RaceChrono; master/standalone = ELM327 BLE
   (auto-connect with a saved MAC or name; exact MAC first, unique exact-name fallback) + ADS1115 oil pressure (V1 board only, and only
   when the active vehicle profile does NOT read oil pressure over OBD)
-  + ESP-NOW master (MASTER only) + RaceChrono
+  + ESP-NOW master (MASTER only) + RaceChrono (CatDrive navigation instead when standalone with NAVIGATION on)
 → storage_service_start (state-based 1/3/10 s SD poll; card jobs fire 5 s after start / on card insert / after OTA ends)
 → bootmedia_serial_start (persistent USB receiver, priority 3)
 → ota_valid task (15 s self-check marks the slot valid)
@@ -343,7 +345,7 @@ ctest --test-dir build/host/<suite> --output-on-failure
 
 `<suite>` is one of the directories under `test/host/`: `rules` (rules
 engine, 38 golden vectors + output-cache comparisons), `vehicle` (vehicle RPN compile/validate +
-golden request sequences), `espnow` (v5/v6 codec + RaceChrono filter scheduling), `media` (OBV1 parser +
+golden request sequences), `espnow` (v5/v6 codec + RaceChrono filter scheduling + CatDrive navigation decoding), `media` (OBV1 parser +
 legacy delta stream + CRC comparisons + real-player control waits), `engine` (the vehicle polling engine, golden request
 sequences), `theme` (theme engine: layout/overlay/sidecar/pixel conversion; theme_tick caches the active page and indexes dynamic bindings), `signal_store` (batched reads, staleness checks, and performance histograms),
 `storage` (real storage service, slot/no-slot configurations, boot/hotplug/OTA/retry timing; SDK/RTOS boundary stubs).
